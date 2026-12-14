@@ -1,4 +1,9 @@
 {
     "dart.flutterSdkPath": "/Users/marcosotake/.puro/envs/stable/flutter",
-    "dart.sdkPath": "/Users/marcosotake/.puro/envs/stable/flutter/bin/cache/dart-sdk"
+    "dart.sdkPath": "/Users/marcosotake/.puro/envs/stable/flutter/bin/cache/dart-sdk",
+    "flutterTools.displayGetxContextMenu": false,
+    "flutterTools.displayMobxContextMenu": false,
+    "flutterTools.displayRiverpodContextMenu": false,
+    "flutterTools.displayModularContextMenu": false,
+    "flutterTools.displaySignalsContextMenu": false
 }
