@@ -5,12 +5,14 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.net.wifi.ScanResult
 import android.net.wifi.WifiInfo
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import io.flutter.plugin.common.EventChannel
+import java.net.Inet4Address
 
 /**
  * StreamHandler responsável por ler o sinal Wi-Fi no Android e enviar
@@ -27,6 +29,10 @@ class WifiSignalStreamHandler(
     private var eventSink: EventChannel.EventSink? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
     private var lastWifiInfo: WifiInfo? = null
+    // Guardamos a última Network e NetworkCapabilities para ler IP local
+    // (via LinkProperties) e validação de internet sem chamadas redundantes.
+    private var lastNetwork: Network? = null
+    private var lastCapabilities: NetworkCapabilities? = null
     private var pollingRunnable: Runnable? = null
 
     override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
@@ -39,6 +45,8 @@ class WifiSignalStreamHandler(
         stopPolling()
         unregisterWifiCallback()
         lastWifiInfo = null
+        lastNetwork = null
+        lastCapabilities = null
         eventSink = null
     }
 
@@ -56,12 +64,16 @@ class WifiSignalStreamHandler(
                     networkCapabilities: NetworkCapabilities,
                 ) {
                     val info = networkCapabilities.transportInfo as? WifiInfo ?: return
+                    lastNetwork = network
+                    lastCapabilities = networkCapabilities
                     lastWifiInfo = info
                     emitSignal(info)
                 }
 
                 override fun onLost(network: Network) {
                     lastWifiInfo = null
+                    lastNetwork = null
+                    lastCapabilities = null
                 }
             }
         } else {
@@ -70,6 +82,8 @@ class WifiSignalStreamHandler(
                     network: Network,
                     networkCapabilities: NetworkCapabilities,
                 ) {
+                    lastNetwork = network
+                    lastCapabilities = networkCapabilities
                     readLegacyWifiInfo()?.let { info ->
                         lastWifiInfo = info
                         emitSignal(info)
@@ -78,6 +92,8 @@ class WifiSignalStreamHandler(
 
                 override fun onLost(network: Network) {
                     lastWifiInfo = null
+                    lastNetwork = null
+                    lastCapabilities = null
                 }
             }
         }
@@ -135,12 +151,23 @@ class WifiSignalStreamHandler(
     }
 
     private fun emitSignal(info: WifiInfo) {
+        val hasInternet =
+            lastCapabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
+
         val payload = mapOf<String, Any?>(
             "ssid" to sanitizeSsid(info.ssid),
             "bssid" to sanitizeBssid(info.bssid),
             "level" to info.rssi,
             "frequency" to info.frequency,
             "securityType" to mapSecurityType(info),
+            // Velocidade atual do link em Mbps; -1 indica valor indisponível.
+            "linkSpeedMbps" to info.linkSpeed.takeIf { it >= 0 },
+            // Padrão Wi-Fi (Wi-Fi 4, 5, 6, 7) disponível no Android 11+ (API 30).
+            "wifiStandard" to mapWifiStandard(info),
+            // Endereço IPv4 local lido via LinkProperties da rede Wi-Fi ativa.
+            "localIp" to readLocalIp(lastNetwork),
+            // True quando o Android confirma conectividade real à internet.
+            "hasInternet" to hasInternet,
             "timestamp" to System.currentTimeMillis(),
         )
 
@@ -158,6 +185,43 @@ class WifiSignalStreamHandler(
     private fun sanitizeBssid(rawBssid: String?): String? {
         if (rawBssid.isNullOrBlank() || rawBssid == MASKED_BSSID) return null
         return rawBssid
+    }
+
+    /**
+     * Lê o primeiro endereço IPv4 não-loopback da interface Wi-Fi ativa
+     * usando LinkProperties (não exige permissão de localização).
+     */
+    private fun readLocalIp(network: Network?): String? {
+        val activeNetwork = network ?: connectivityManager.activeNetwork ?: return null
+        val linkProperties = connectivityManager.getLinkProperties(activeNetwork) ?: return null
+        return linkProperties.linkAddresses
+            .map { it.address }
+            .firstOrNull { it is Inet4Address && !it.isLoopbackAddress }
+            ?.hostAddress
+    }
+
+    /**
+     * Converte o código numérico de WifiInfo.wifiStandard (API 30+)
+     * para o nome comercial legível (Wi-Fi 4, Wi-Fi 5, Wi-Fi 6, Wi-Fi 7).
+     */
+    private fun mapWifiStandard(info: WifiInfo): String? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return null
+
+        val standard = info.wifiStandard
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            standard == ScanResult.WIFI_STANDARD_11BE
+        ) {
+            return "Wi-Fi 7"
+        }
+
+        return when (standard) {
+            ScanResult.WIFI_STANDARD_LEGACY -> "Legacy (a/b/g)"
+            ScanResult.WIFI_STANDARD_11N -> "Wi-Fi 4"
+            ScanResult.WIFI_STANDARD_11AC -> "Wi-Fi 5"
+            ScanResult.WIFI_STANDARD_11AX -> "Wi-Fi 6"
+            ScanResult.WIFI_STANDARD_11AD -> "WiGig (11ad)"
+            else -> null
+        }
     }
 
     private fun mapSecurityType(info: WifiInfo): String {

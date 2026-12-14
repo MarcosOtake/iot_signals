@@ -12,6 +12,8 @@ class WifiRepositoryImpl implements WifiRepository {
     return _datasource.signalStream().map(_mapToWifiSignal);
   }
 
+  /// Converte o Map cru vindo do EventChannel (ou do datasource simulado)
+  /// na entidade de domínio [WifiSignal].
   WifiSignal _mapToWifiSignal(Map<String, dynamic> map) {
     final frequency = (map['frequency'] as num?)?.toInt() ?? 0;
 
@@ -22,6 +24,11 @@ class WifiRepositoryImpl implements WifiRepository {
       frequency: frequency,
       channel: _frequencyToChannel(frequency),
       securityType: _parseSecurityType(map['securityType'] as String?),
+      // Novos campos enriquecidos vindos do WifiInfo / LinkProperties / Capabilities:
+      linkSpeedMbps: (map['linkSpeedMbps'] as num?)?.toInt(),
+      wifiStandard: map['wifiStandard'] as String?,
+      localIp: map['localIp'] as String?,
+      hasInternet: map['hasInternet'] as bool? ?? false,
       timestamp: DateTime.fromMillisecondsSinceEpoch(
         (map['timestamp'] as num).toInt(),
       ),

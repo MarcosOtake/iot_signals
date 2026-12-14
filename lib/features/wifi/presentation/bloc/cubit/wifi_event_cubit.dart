@@ -10,6 +10,8 @@ part 'wifi_event_state.dart';
 class WifiEventCubit extends Cubit<WifiEventState> {
   WifiEventCubit(this._repository) : super(const WifiEventInitial());
 
+  static const int maxHistoryLength = 30;
+
   final WifiRepository _repository;
   StreamSubscription<WifiSignal>? _subscription;
 
@@ -18,8 +20,26 @@ class WifiEventCubit extends Cubit<WifiEventState> {
     await _subscription?.cancel();
 
     _subscription = _repository.signalStream().listen(
-      (signal) => emit(WifiEventLoaded(signal)),
+      _onSignalReceived,
       onError: (Object error) => emit(WifiEventError(error.toString())),
+    );
+  }
+
+  void _onSignalReceived(WifiSignal signal) {
+    final currentState = state;
+    final previousHistory =
+        currentState is WifiEventLoaded ? currentState.history : const <WifiSignal>[];
+
+    final updated = [...previousHistory, signal];
+    final trimmed = updated.length > maxHistoryLength
+        ? updated.sublist(updated.length - maxHistoryLength)
+        : updated;
+
+    emit(
+      WifiEventLoaded(
+        signal: signal,
+        history: List<WifiSignal>.unmodifiable(trimmed),
+      ),
     );
   }
 

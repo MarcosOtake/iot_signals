@@ -16,12 +16,16 @@ final class WifiEventLoading extends WifiEventState {
 }
 
 final class WifiEventLoaded extends WifiEventState {
-  const WifiEventLoaded(this.signal);
+  const WifiEventLoaded({
+    required this.signal,
+    required this.history,
+  });
 
   final WifiSignal signal;
+  final List<WifiSignal> history;
 
   @override
-  List<Object?> get props => [signal];
+  List<Object?> get props => [signal, history];
 }
 
 final class WifiEventError extends WifiEventState {
