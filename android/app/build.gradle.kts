@@ -6,7 +6,9 @@ plugins {
 
 android {
     namespace = "com.otaketech.iot_signals"
-    compileSdk = flutter.compileSdkVersion
+    // permission_handler 13.x compila contra Android SDK 37 (retrocompatível;
+    // não altera minSdk nem targetSdk do app).
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     compileOptions {

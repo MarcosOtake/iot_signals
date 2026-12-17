@@ -1,4 +1,10 @@
 import 'package:get_it/get_it.dart';
+import 'package:iot_signals/features/ble/data/datasources/ble_datasource.dart';
+import 'package:iot_signals/features/ble/data/datasources/simulated_ble_datasource.dart';
+import 'package:iot_signals/features/ble/data/repositories/ble_repository_impl.dart';
+import 'package:iot_signals/features/ble/domain/repositories/ble_repository.dart';
+import 'package:iot_signals/features/ble/presentation/bloc/ble_cubit.dart';
+import 'package:iot_signals/features/wifi/data/datasources/simulated_wifi_signal_datasource.dart';
 import 'package:iot_signals/features/wifi/data/datasources/wifi_signal_datasource.dart';
 import 'package:iot_signals/features/wifi/data/repositories/wifi_repository_impl.dart';
 import 'package:iot_signals/features/wifi/domain/repositories/wifi_repository.dart';
@@ -10,32 +16,36 @@ final GetIt sl = GetIt.instance;
 
 /// Registra todas as dependências do app antes do `runApp`.
 ///
-/// O parâmetro [simulationMode] já deixa o container preparado para a Semana 2:
-/// quando o modo simulação for ativado (ex.: emulador), trocamos apenas o
-/// datasource registrado aqui, sem alterar `domain` nem `presentation`.
+/// Quando [simulationMode] é `true` (`--dart-define=SIMULATION=true`),
+/// apenas os datasources são trocados pelas implementações simuladas —
+/// `domain`, repositórios, Cubits e telas permanecem intactos.
 void setupDependencies({bool simulationMode = false}) {
   // --- Feature: Wi-Fi ---
-
-  // Datasource: registrado pela interface (WifiSignalDatasource) como
-  // LazySingleton — só é instanciado na primeira vez que alguém pedir,
-  // e a mesma instância é reutilizada durante o ciclo de vida do app.
-  // Quando criarmos o SimulatedWifiSignalDatasource, basta alternar aqui
-  // usando `simulationMode`.
   sl.registerLazySingleton<WifiSignalDatasource>(
-    () => NativeWifiSignalDatasource(),
+    () => simulationMode
+        ? SimulatedWifiSignalDatasource()
+        : NativeWifiSignalDatasource(),
   );
 
-  // Repository: registrado pelo contrato de domínio (WifiRepository).
-  // `sl()` resolve automaticamente o WifiSignalDatasource registrado acima.
   sl.registerLazySingleton<WifiRepository>(
     () => WifiRepositoryImpl(sl<WifiSignalDatasource>()),
   );
 
-  // Cubit: SEMPRE registrado como Factory (nunca Singleton).
-  // Motivo: o BlocProvider fecha o Cubit (`close()`) quando a tela sai da
-  // árvore. Se fosse Singleton, abrir a tela de novo tentaria reutilizar um
-  // Cubit já fechado, causando erro em runtime.
+  // Cubit sempre como Factory (nunca Singleton) pois é fechado junto com a tela.
   sl.registerFactory<WifiEventCubit>(
     () => WifiEventCubit(sl<WifiRepository>()),
+  );
+
+  // --- Feature: BLE ---
+  sl.registerLazySingleton<BleDatasource>(
+    () => simulationMode ? SimulatedBleDatasource() : NativeBleDatasource(),
+  );
+
+  sl.registerLazySingleton<BleRepository>(
+    () => BleRepositoryImpl(sl<BleDatasource>()),
+  );
+
+  sl.registerFactory<BleCubit>(
+    () => BleCubit(sl<BleRepository>()),
   );
 }
