@@ -8,13 +8,16 @@ class WifiRepositoryImpl implements WifiRepository {
   final WifiSignalDatasource _datasource;
 
   @override
-  Stream<WifiSignal> signalStream() {
+  Stream<WifiSignal?> signalStream() {
     return _datasource.signalStream().map(_mapToWifiSignal);
   }
 
   /// Converte o Map cru vindo do EventChannel (ou do datasource simulado)
-  /// na entidade de domínio [WifiSignal].
-  WifiSignal _mapToWifiSignal(Map<String, dynamic> map) {
+  /// na entidade de domínio [WifiSignal], ou `null` se o Wi-Fi estiver
+  /// desconectado (`connected == false`).
+  WifiSignal? _mapToWifiSignal(Map<String, dynamic> map) {
+    if (map['connected'] == false) return null;
+
     final frequency = (map['frequency'] as num?)?.toInt() ?? 0;
 
     return WifiSignal(

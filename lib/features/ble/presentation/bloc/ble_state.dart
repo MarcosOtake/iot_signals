@@ -32,7 +32,38 @@ final class BleScanComplete extends BleState {
   List<Object?> get props => [devices];
 }
 
-/// Erro durante verificação de permissão, Bluetooth desligado ou scan.
+/// Handshake GATT em andamento com o dispositivo escolhido (ex.: ESP32-IoT-RF433).
+final class BleConnecting extends BleState {
+  const BleConnecting(this.device);
+
+  final BleDevice device;
+
+  @override
+  List<Object?> get props => [device];
+}
+
+/// Conectado (ou recém-desconectado por queda de energia) ao ESP32,
+/// preservando os pacotes RF 433 MHz capturados para visualização e Laudo PDF.
+final class BleConnected extends BleState {
+  const BleConnected({
+    required this.device,
+    required this.packets,
+    this.isConnected = true,
+  });
+
+  final BleDevice device;
+
+  /// Pacotes RF capturados (mais recente no índice 0).
+  final List<RfPacket> packets;
+
+  /// `false` quando o ESP32 perdeu energia ou saiu de alcance (GATT desconectado).
+  final bool isConnected;
+
+  @override
+  List<Object?> get props => [device, packets, isConnected];
+}
+
+/// Erro durante verificação de permissão, Bluetooth desligado, scan ou conexão GATT.
 final class BleError extends BleState {
   const BleError(this.message);
 

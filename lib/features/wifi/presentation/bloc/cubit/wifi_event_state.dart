@@ -15,6 +15,12 @@ final class WifiEventLoading extends WifiEventState {
   const WifiEventLoading();
 }
 
+/// Estado explícito para Wi-Fi desligado ou sem conexão ativa.
+/// Mantém o monitoramento escutando para retomar automaticamente quando voltar.
+final class WifiEventDisconnected extends WifiEventState {
+  const WifiEventDisconnected();
+}
+
 final class WifiEventLoaded extends WifiEventState {
   const WifiEventLoaded({
     required this.signal,

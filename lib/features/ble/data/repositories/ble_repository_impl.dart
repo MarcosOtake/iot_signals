@@ -1,10 +1,10 @@
 import 'package:iot_signals/features/ble/data/datasources/ble_datasource.dart';
 import 'package:iot_signals/features/ble/domain/entities/ble_device.dart';
+import 'package:iot_signals/features/ble/domain/entities/rf_packet.dart';
 import 'package:iot_signals/features/ble/domain/repositories/ble_repository.dart';
 
 /// Implementação do [BleRepository] que consome o [BleDatasource] (nativo ou
-/// simulado) e entrega os dispositivos sempre ordenados do sinal mais forte
-/// (RSSI mais próximo de 0) para o mais fraco.
+/// simulado), ordena dispositivos por RSSI e gerencia a conexão GATT RF 433 MHz.
 class BleRepositoryImpl implements BleRepository {
   BleRepositoryImpl(this._datasource);
 
@@ -29,5 +29,15 @@ class BleRepositoryImpl implements BleRepository {
   @override
   Future<void> stopScan() {
     return _datasource.stopScan();
+  }
+
+  @override
+  Future<Stream<RfPacket>> connectToRf(String deviceId) {
+    return _datasource.connectToRf(deviceId);
+  }
+
+  @override
+  Future<void> disconnect(String deviceId) {
+    return _datasource.disconnect(deviceId);
   }
 }

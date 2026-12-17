@@ -39,6 +39,7 @@ class SimulatedWifiSignalDatasource implements WifiSignalDatasource {
       // `yield` emite a primeira leitura imediatamente (sem esperar 1s de loading)
       // e interrompe automaticamente o loop quando o consumidor cancelar o stream.
       yield <String, dynamic>{
+        'connected': true,
         'ssid': 'IoT-Lab-5G (Simulado)',
         'bssid': 'AA:BB:CC:DD:EE:FF',
         'level': currentRssi,

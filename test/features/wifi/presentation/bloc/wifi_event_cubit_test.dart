@@ -91,10 +91,38 @@ void main() {
     );
 
     blocTest<WifiEventCubit, WifiEventState>(
+      'emite WifiEventDisconnected quando o Wi-Fi cai e retoma automaticamente ao reconectar',
+      setUp: () {
+        when(() => repository.signalStream()).thenAnswer(
+          (_) => Stream.fromIterable([
+            _makeSignal(-50, second: 1),
+            null, // Wi-Fi desligado
+            null, // Polling repetido: Equatable evita emissão duplicada
+            _makeSignal(-52, second: 4), // Wi-Fi reconectado
+          ]),
+        );
+      },
+      build: () => WifiEventCubit(repository),
+      act: (cubit) => cubit.startMonitoring(),
+      expect: () => [
+        const WifiEventLoading(),
+        WifiEventLoaded(
+          signal: _makeSignal(-50, second: 1),
+          history: [_makeSignal(-50, second: 1)],
+        ),
+        const WifiEventDisconnected(),
+        WifiEventLoaded(
+          signal: _makeSignal(-52, second: 4),
+          history: [_makeSignal(-52, second: 4)],
+        ),
+      ],
+    );
+
+    blocTest<WifiEventCubit, WifiEventState>(
       'emite WifiEventError quando o stream do repositório falha',
       setUp: () {
         when(() => repository.signalStream()).thenAnswer(
-          (_) => Stream<WifiSignal>.error(Exception('Sem permissão Wi-Fi')),
+          (_) => Stream<WifiSignal?>.error(Exception('Sem permissão Wi-Fi')),
         );
       },
       build: () => WifiEventCubit(repository),
@@ -108,7 +136,7 @@ void main() {
     test('cancela a StreamSubscription quando o Cubit é fechado (close)',
         () async {
       var canceled = false;
-      final controller = StreamController<WifiSignal>(
+      final controller = StreamController<WifiSignal?>(
         onCancel: () => canceled = true,
       );
 

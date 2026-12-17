@@ -72,7 +72,7 @@ void main() {
 
       final signals = await repository.signalStream().toList();
 
-      expect(signals.map((s) => s.channel).toList(), [1, 6, 14, 36, 0]);
+      expect(signals.map((s) => s?.channel).toList(), [1, 6, 14, 36, 0]);
     });
 
     test('mapeia todos os tipos de segurança com fallback para unknown',
@@ -93,7 +93,7 @@ void main() {
       final signals = await repository.signalStream().toList();
 
       expect(
-        signals.map((s) => s.securityType).toList(),
+        signals.map((s) => s?.securityType).toList(),
         [
           SecurityType.open,
           SecurityType.wpa,
@@ -120,13 +120,30 @@ void main() {
 
       final signal = await repository.signalStream().first;
 
-      expect(signal.ssid, isNull);
+      expect(signal, isNotNull);
+      expect(signal!.ssid, isNull);
       expect(signal.bssid, isNull);
       expect(signal.linkSpeedMbps, isNull);
       expect(signal.wifiStandard, isNull);
       expect(signal.localIp, isNull);
       expect(signal.hasInternet, isFalse);
       expect(signal.securityType, SecurityType.unknown);
+    });
+
+    test('emite null quando o evento nativo indica connected == false',
+        () async {
+      final now = DateTime.now().millisecondsSinceEpoch;
+
+      when(() => datasource.signalStream()).thenAnswer(
+        (_) => Stream.value({
+          'connected': false,
+          'timestamp': now,
+        }),
+      );
+
+      final signal = await repository.signalStream().first;
+
+      expect(signal, isNull);
     });
   });
 }

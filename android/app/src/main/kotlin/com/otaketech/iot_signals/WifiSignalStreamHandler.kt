@@ -74,6 +74,9 @@ class WifiSignalStreamHandler(
                     lastWifiInfo = null
                     lastNetwork = null
                     lastCapabilities = null
+                    // Notifica imediatamente o Flutter que a conexão Wi-Fi caiu,
+                    // mantendo o EventChannel vivo para reconexão automática.
+                    emitDisconnected()
                 }
             }
         } else {
@@ -94,6 +97,7 @@ class WifiSignalStreamHandler(
                     lastWifiInfo = null
                     lastNetwork = null
                     lastCapabilities = null
+                    emitDisconnected()
                 }
             }
         }
@@ -123,6 +127,10 @@ class WifiSignalStreamHandler(
                 val info = currentWifiInfo()
                 if (info != null) {
                     emitSignal(info)
+                } else {
+                    // Sem Wi-Fi ativo (ex.: desligado na abertura do app):
+                    // avisa o Flutter para não ficar preso em loading eterno.
+                    emitDisconnected()
                 }
                 mainHandler.postDelayed(this, POLLING_INTERVAL_MS)
             }
@@ -147,7 +155,9 @@ class WifiSignalStreamHandler(
     private fun readLegacyWifiInfo(): WifiInfo? {
         val wifiManager =
             context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
-        return wifiManager?.connectionInfo
+        return wifiManager?.connectionInfo?.takeIf {
+            it.networkId != -1 && it.rssi != -127
+        }
     }
 
     private fun emitSignal(info: WifiInfo) {
@@ -155,6 +165,7 @@ class WifiSignalStreamHandler(
             lastCapabilities?.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) == true
 
         val payload = mapOf<String, Any?>(
+            "connected" to true,
             "ssid" to sanitizeSsid(info.ssid),
             "bssid" to sanitizeBssid(info.bssid),
             "level" to info.rssi,
@@ -172,6 +183,20 @@ class WifiSignalStreamHandler(
         )
 
         // EventSink.success precisa ser chamado sempre na Main Thread (UI Thread).
+        mainHandler.post {
+            eventSink?.success(payload)
+        }
+    }
+
+    /**
+     * Emite um evento explícito de desconexão mantendo o stream ativo,
+     * permitindo retomada automática assim que o Wi-Fi voltar.
+     */
+    private fun emitDisconnected() {
+        val payload = mapOf<String, Any?>(
+            "connected" to false,
+            "timestamp" to System.currentTimeMillis(),
+        )
         mainHandler.post {
             eventSink?.success(payload)
         }

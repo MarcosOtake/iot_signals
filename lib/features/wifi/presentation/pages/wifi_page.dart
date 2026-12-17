@@ -16,19 +16,38 @@ class WifiPage extends StatelessWidget {
           return switch (state) {
             WifiEventInitial() => const Center(child: Text('Inicializando...')),
             WifiEventLoading() => const Center(child: CircularProgressIndicator()),
-            WifiEventError(:final message) => Center(
+            WifiEventDisconnected() => const Center(
                 child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(
-                    'Erro ao ler sinal: $message',
-                    textAlign: TextAlign.center,
+                  padding: EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.wifi_off, size: 64, color: Colors.grey),
+                      SizedBox(height: 16),
+                      Text(
+                        'Wi-Fi desconectado',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      SizedBox(height: 8),
+                      Text(
+                        'Ligue o Wi-Fi ou conecte-se a uma rede.\nO monitoramento será retomado automaticamente.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.grey),
+                      ),
+                    ],
                   ),
                 ),
               ),
-            WifiEventLoaded(:final signal, :final history) => _WifiDashboard(
-                signal: signal,
-                history: history,
+            WifiEventError(:final message) => Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text('Erro ao ler sinal: $message', textAlign: TextAlign.center),
               ),
+            ),
+            WifiEventLoaded(:final signal, :final history) => _WifiDashboard(signal: signal, history: history),
           };
         },
       ),
@@ -37,10 +56,7 @@ class WifiPage extends StatelessWidget {
 }
 
 class _WifiDashboard extends StatelessWidget {
-  const _WifiDashboard({
-    required this.signal,
-    required this.history,
-  });
+  const _WifiDashboard({required this.signal, required this.history});
 
   final WifiSignal signal;
   final List<WifiSignal> history;
@@ -65,25 +81,16 @@ class _WifiDashboard extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        signal.ssid ?? 'Rede Wi-Fi conectada',
-                        style: theme.textTheme.titleMedium,
-                      ),
+                      Text(signal.ssid ?? 'Rede Wi-Fi conectada', style: theme.textTheme.titleMedium),
                       Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                         decoration: BoxDecoration(
                           color: qualityColor.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(12),
                         ),
                         child: Text(
                           qualityLabel,
-                          style: TextStyle(
-                            color: qualityColor,
-                            fontWeight: FontWeight.w600,
-                          ),
+                          style: TextStyle(color: qualityColor, fontWeight: FontWeight.w600),
                         ),
                       ),
                     ],
@@ -91,10 +98,7 @@ class _WifiDashboard extends StatelessWidget {
                   const SizedBox(height: 12),
                   Text(
                     '${signal.level} dBm',
-                    style: theme.textTheme.displaySmall?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: qualityColor,
-                    ),
+                    style: theme.textTheme.displaySmall?.copyWith(fontWeight: FontWeight.bold, color: qualityColor),
                   ),
                   const SizedBox(height: 16),
                   // Exibe as métricas básicas + os novos campos enriquecidos
@@ -104,38 +108,17 @@ class _WifiDashboard extends StatelessWidget {
                     runSpacing: 8,
                     children: [
                       _MetricChip(label: 'Banda', value: bandLabel),
-                      if (signal.wifiStandard != null)
-                        _MetricChip(
-                          label: 'Padrão',
-                          value: signal.wifiStandard!,
-                        ),
+                      if (signal.wifiStandard != null) _MetricChip(label: 'Padrão', value: signal.wifiStandard!),
                       if (signal.linkSpeedMbps != null)
-                        _MetricChip(
-                          label: 'Link',
-                          value: '${signal.linkSpeedMbps} Mbps',
-                        ),
-                      _MetricChip(
-                        label: 'Freq',
-                        value: '${signal.frequency} MHz',
-                      ),
-                      _MetricChip(
-                        label: 'Canal',
-                        value: '${signal.channel}',
-                      ),
-                      _MetricChip(
-                        label: 'Segurança',
-                        value: signal.securityType.name.toUpperCase(),
-                      ),
-                      if (signal.localIp != null)
-                        _MetricChip(
-                          label: 'IP',
-                          value: signal.localIp!,
-                        ),
+                        _MetricChip(label: 'Link', value: '${signal.linkSpeedMbps} Mbps'),
+                      _MetricChip(label: 'Freq', value: '${signal.frequency} MHz'),
+                      _MetricChip(label: 'Canal', value: '${signal.channel}'),
+                      _MetricChip(label: 'Segurança', value: signal.securityType.name.toUpperCase()),
+                      if (signal.localIp != null) _MetricChip(label: 'IP', value: signal.localIp!),
                       _MetricChip(
                         label: 'Internet',
                         value: signal.hasInternet ? 'Online' : 'Sem acesso',
-                        valueColor:
-                            signal.hasInternet ? Colors.green : Colors.red,
+                        valueColor: signal.hasInternet ? Colors.green : Colors.red,
                       ),
                     ],
                   ),
@@ -153,25 +136,17 @@ class _WifiDashboard extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        'RSSI em tempo real (dBm)',
-                        style: theme.textTheme.titleMedium,
-                      ),
+                      Text('RSSI em tempo real (dBm)', style: theme.textTheme.titleMedium),
                       Text(
                         '${history.length}/${WifiEventCubit.maxHistoryLength}s',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: Colors.grey,
-                        ),
+                        style: theme.textTheme.bodySmall?.copyWith(color: Colors.grey),
                       ),
                     ],
                   ),
                   const SizedBox(height: 16),
                   SizedBox(
                     height: 240,
-                    child: RssiChart(
-                      history: history,
-                      maxPoints: WifiEventCubit.maxHistoryLength,
-                    ),
+                    child: RssiChart(history: history, maxPoints: WifiEventCubit.maxHistoryLength),
                   ),
                 ],
               ),
@@ -191,11 +166,7 @@ class _WifiDashboard extends StatelessWidget {
 }
 
 class _MetricChip extends StatelessWidget {
-  const _MetricChip({
-    required this.label,
-    required this.value,
-    this.valueColor,
-  });
+  const _MetricChip({required this.label, required this.value, this.valueColor});
 
   final String label;
   final String value;
@@ -211,11 +182,7 @@ class _MetricChip extends StatelessWidget {
       ),
       child: Text(
         '$label: $value',
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w500,
-          color: valueColor,
-        ),
+        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: valueColor),
       ),
     );
   }

@@ -4,6 +4,7 @@ import 'package:iot_signals/features/ble/data/datasources/simulated_ble_datasour
 import 'package:iot_signals/features/ble/data/repositories/ble_repository_impl.dart';
 import 'package:iot_signals/features/ble/domain/repositories/ble_repository.dart';
 import 'package:iot_signals/features/ble/presentation/bloc/ble_cubit.dart';
+import 'package:iot_signals/features/report/data/services/pdf_report_generator.dart';
 import 'package:iot_signals/features/wifi/data/datasources/simulated_wifi_signal_datasource.dart';
 import 'package:iot_signals/features/wifi/data/datasources/wifi_signal_datasource.dart';
 import 'package:iot_signals/features/wifi/data/repositories/wifi_repository_impl.dart';
@@ -47,5 +48,10 @@ void setupDependencies({bool simulationMode = false}) {
 
   sl.registerFactory<BleCubit>(
     () => BleCubit(sl<BleRepository>()),
+  );
+
+  // --- Feature: Report (Laudo PDF) ---
+  sl.registerLazySingleton<PdfReportGenerator>(
+    () => PdfReportGenerator(),
   );
 }

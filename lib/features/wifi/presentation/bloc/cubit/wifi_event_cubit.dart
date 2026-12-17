@@ -13,7 +13,7 @@ class WifiEventCubit extends Cubit<WifiEventState> {
   static const int maxHistoryLength = 30;
 
   final WifiRepository _repository;
-  StreamSubscription<WifiSignal>? _subscription;
+  StreamSubscription<WifiSignal?>? _subscription;
 
   Future<void> startMonitoring() async {
     emit(const WifiEventLoading());
@@ -25,22 +25,21 @@ class WifiEventCubit extends Cubit<WifiEventState> {
     );
   }
 
-  void _onSignalReceived(WifiSignal signal) {
+  void _onSignalReceived(WifiSignal? signal) {
+    // Quando o repositório emite `null`, o Wi-Fi foi desligado ou desconectado.
+    // Emitimos WifiEventDisconnected (o Equatable evita rebuilds repetidos a cada 1s).
+    if (signal == null) {
+      emit(const WifiEventDisconnected());
+      return;
+    }
+
     final currentState = state;
-    final previousHistory =
-        currentState is WifiEventLoaded ? currentState.history : const <WifiSignal>[];
+    final previousHistory = currentState is WifiEventLoaded ? currentState.history : const <WifiSignal>[];
 
     final updated = [...previousHistory, signal];
-    final trimmed = updated.length > maxHistoryLength
-        ? updated.sublist(updated.length - maxHistoryLength)
-        : updated;
+    final trimmed = updated.length > maxHistoryLength ? updated.sublist(updated.length - maxHistoryLength) : updated;
 
-    emit(
-      WifiEventLoaded(
-        signal: signal,
-        history: List<WifiSignal>.unmodifiable(trimmed),
-      ),
-    );
+    emit(WifiEventLoaded(signal: signal, history: List<WifiSignal>.unmodifiable(trimmed)));
   }
 
   Future<void> stopMonitoring() async {

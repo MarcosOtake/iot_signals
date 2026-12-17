@@ -41,6 +41,8 @@ dependencies:
   get_it: ^9.3.0
   flutter_blue_plus: ^2.3.17
   permission_handler: ^13.1.1
+  pdf: ^3.13.0
+  printing: ^5.15.0
 
   bloc: any
 dev_dependencies:
