@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Java 17 (Android Gradle)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Configurar Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Instalar dependências
+        run: flutter pub get
+
+      - name: Análise estática (lint)
+        run: flutter analyze
+
+      - name: Testes unitários
+        run: flutter test
+
+      - name: Build APK de release
+        run: flutter build apk --release
+
+      - name: Anexar APK como artefato do build
+        uses: actions/upload-artifact@v4
+        with:
+          name: iot-signals-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
+
+      # Só executa quando o push é na main E os secrets do Firebase já estiverem
+      # cadastrados em Settings -> Secrets and variables -> Actions.
+      # Assim o CI já fica verde antes mesmo da configuração única do Firebase.
+      - name: Distribuir via Firebase App Distribution
+        if: github.ref == 'refs/heads/main' && env.FIREBASE_APP_ID != '' && env.FIREBASE_CREDENTIALS != ''
+        env:
+          FIREBASE_APP_ID: ${{ secrets.FIREBASE_APP_ID }}
+          FIREBASE_CREDENTIALS: ${{ secrets.FIREBASE_CREDENTIALS }}
+        uses: wzieba/Firebase-Distribution-Github-Action@v1
+        with:
+          appId: ${{ secrets.FIREBASE_APP_ID }}
+          serviceCredentialsFileContent: ${{ secrets.FIREBASE_CREDENTIALS }}
+          groups: testers
+          file: build/app/outputs/flutter-apk/app-release.apk
+          releaseNotes: "Build automático: ${{ github.sha }}"
